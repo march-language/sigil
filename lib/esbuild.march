@@ -33,13 +33,33 @@ mod Esbuild do
     let cmd = "npx esbuild " ++ entry ++ " --bundle" ++ minify_flags ++ " --outfile=" ++ output
     let log_cmd = "" ++ cmd
     let _ = println("[esbuild] " ++ log_cmd)
-    match Process.run("sh", Cons("-lc", Cons(cmd, Nil))) do
+    run_with_retries(cmd, 3)
+  end
+
+  -- Run `sh -c cmd`, retrying on a spawn-failure signature (nonzero exit
+  -- with BOTH stdout and stderr empty — i.e. the child process never
+  -- actually produced output, as opposed to a real esbuild error, which
+  -- always writes a diagnostic to stderr).  This works around a runtime
+  -- issue where fork/exec spawned very early in process lifetime can fail
+  -- silently; a couple of retries reliably clears it.
+  pfn run_with_retries(cmd : String, attempts_left : Int) : Result(Unit, String) do
+    match Process.run("sh", Cons("-c", Cons(cmd, Nil))) do
     Err(_) -> Err("esbuild requires Node.js — install from nodejs.org")
     Ok(r)  -> do
       let ok  = Process.ok(r)
       let err = Process.stderr(r)
-      let _   = if String.is_empty(err) do () else println(err) end
-      if ok do Ok(()) else Err("esbuild failed") end
+      let out = Process.stdout(r)
+      let spawn_failure = !ok && String.is_empty(err) && String.is_empty(out)
+      if ok do
+        let _ = if String.is_empty(err) do () else println(err) end
+        Ok(())
+      else if spawn_failure && attempts_left > 1 do
+        run_with_retries(cmd, attempts_left - 1)
+      else
+        let _ = if String.is_empty(err) do () else println(err) end
+        Err("esbuild failed")
+      end
+      end
     end
     end
   end
