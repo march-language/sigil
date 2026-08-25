@@ -1158,6 +1158,19 @@ mod TestSigil do
       assert (Page.meta_nav_order(m2) == 3)
       assert (Page.meta_description(m2) == "d")
     end
+    test "field reads a site-specific key not modeled by Meta" do
+      let m = Page.decode("x.md", "title: T\nrepo_url: https://example.com/x\n")
+      assert (Page.field(m, "repo_url") == Some("https://example.com/x"))
+    end
+    test "field returns None for a key absent from the front-matter" do
+      let m = Page.decode("x.md", "title: T\n")
+      assert (Page.field(m, "repo_url") == None)
+    end
+    test "with_slug and with_title both preserve extras" do
+      let m  = Page.decode("x.md", "title: T\nrepo_url: https://example.com/x\n")
+      let m2 = Page.with_slug(Page.with_title(m, "New"), "s")
+      assert (Page.field(m2, "repo_url") == Some("https://example.com/x"))
+    end
   end
 
   describe "Build.rel_slug" do
