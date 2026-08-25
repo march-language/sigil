@@ -83,13 +83,14 @@ mod Serve do
   -- Infer MIME type from a file path's extension.
   pfn mime_type(path : String) : String do
     if String.ends_with(path, ".css") do "text/css"
+    else if String.ends_with(path, ".mjs") do "application/javascript"
     else if String.ends_with(path, ".js") do "application/javascript"
     else if String.ends_with(path, ".xml") do "application/xml; charset=utf-8"
     else if String.ends_with(path, ".json") do "application/json"
     else if String.ends_with(path, ".svg") do "image/svg+xml"
     else if String.ends_with(path, ".ico") do "image/x-icon"
     else "application/octet-stream"
-    end end end end end end
+    end end end end end end end
   end
 
   -- Serve a static asset (CSS, JS, XML, images, etc.) from the output directory.
