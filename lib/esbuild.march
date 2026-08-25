@@ -33,7 +33,7 @@ mod Esbuild do
     let cmd = "npx esbuild " ++ entry ++ " --bundle" ++ minify_flags ++ " --outfile=" ++ output
     let log_cmd = "" ++ cmd
     let _ = println("[esbuild] " ++ log_cmd)
-    match Process.run("sh", Cons("-c", Cons(cmd, Nil))) do
+    match Process.run("sh", Cons("-lc", Cons(cmd, Nil))) do
     Err(_) -> Err("esbuild requires Node.js — install from nodejs.org")
     Ok(r)  -> do
       let ok  = Process.ok(r)
