@@ -16,43 +16,24 @@ mod Hook do
     Fn(f)
   end
 
-  -- Wrap a shell command as a hook.  Invoked via `sh -c cmd`.
-  -- Stdout is printed when non-empty; stderr is included in the Err message
-  -- when the command exits non-zero.
+  -- Wrap a shell command as a hook.  Invoked via `sh -lc cmd`.
+  -- Stdout is printed whenever present (even on failure, so a failing
+  -- command's diagnostics aren't lost); stderr is included in the Err
+  -- message when the command exits non-zero.
   fn shell(cmd : String) : Fn do
-    Fn(fn _ ->
+    Fn(fn _ -> do
       let _ = println("[hook] " ++ cmd)
-      run_with_retries(cmd, 3)
-    )
-  end
-
-  -- Run `sh -c cmd`, retrying on a spawn-failure signature (nonzero exit
-  -- with BOTH stdout and stderr empty — i.e. the child process never
-  -- actually produced output, as opposed to a real command error, which
-  -- normally writes something to stdout or stderr).  This works around a
-  -- runtime issue where fork/exec spawned very early in process lifetime
-  -- can fail silently; a couple of retries reliably clears it.
-  pfn run_with_retries(cmd : String, attempts_left : Int) : Result(Unit, String) do
-    match Process.run("sh", Cons("-c", Cons(cmd, Nil))) do
-    Err(e) -> Err("hook failed to spawn: " ++ e)
-    Ok(r)  -> do
-      -- Extract all fields before any conditional so Perceus sees all three
-      -- uses of `r` at the same sequential scope level.
-      let ok            = Process.ok(r)
-      let out           = Process.stdout(r)
-      let err           = Process.stderr(r)
-      let spawn_failure = !ok && String.is_empty(out) && String.is_empty(err)
-      if ok do
-        let _ = if String.is_empty(out) do () else println(out) end
-        Ok(())
-      else if spawn_failure && attempts_left > 1 do
-        run_with_retries(cmd, attempts_left - 1)
-      else
-        Err("hook exited non-zero: " ++ err)
+      match ProcessShell.run_with_retries(cmd, 3) do
+      Err(e) -> Err("hook failed to spawn: " ++ e)
+      Ok(r)  -> do
+        let ok  = Process.ok(r)
+        let out = Process.stdout(r)
+        let err = Process.stderr(r)
+        let _   = if String.is_empty(out) do () else println(out) end
+        if ok do Ok(()) else Err("hook exited non-zero: " ++ err) end
       end
       end
-    end
-    end
+    end)
   end
 
   -- Execute a single hook.

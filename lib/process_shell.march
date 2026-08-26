@@ -1,0 +1,35 @@
+-- Shared shell-with-retry helper for sigil's Process.run call sites
+-- (Esbuild, Hook). Previously duplicated near-verbatim in both modules.
+
+mod ProcessShell do
+
+  needs IO.Process
+
+  -- Run `sh -c cmd`, retrying up to attempts_left times on a "spawn
+  -- failure" signature: nonzero exit with BOTH stdout and stderr empty —
+  -- i.e. the child process never actually produced output, as opposed to a
+  -- real command failure, which always writes something. This works around
+  -- a runtime issue where fork/exec spawned very early in process lifetime
+  -- can fail silently; a couple of retries reliably clears it.
+  --
+  -- Returns the raw ProcessResult (whether the command itself succeeded or
+  -- failed) so each caller keeps its own error-message formatting; only a
+  -- spawn-level error (Process.run itself returning Err) short-circuits.
+  fn run_with_retries(cmd : String, attempts_left : Int) : Result(Process.ProcessResult, String) do
+    match Process.run("sh", Cons("-lc", Cons(cmd, Nil))) do
+    Err(e) -> Err(e)
+    Ok(r)  -> do
+      let ok            = Process.ok(r)
+      let out           = Process.stdout(r)
+      let err           = Process.stderr(r)
+      let spawn_failure = !ok && String.is_empty(out) && String.is_empty(err)
+      if ok do Ok(r)
+      else if spawn_failure && attempts_left > 1 do run_with_retries(cmd, attempts_left - 1)
+      else Ok(r)
+      end
+      end
+    end
+    end
+  end
+
+end
