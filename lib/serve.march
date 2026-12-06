@@ -27,7 +27,7 @@ mod Serve do
   -- Using System.env() gives each request a fresh String with its own RC,
   -- completely bypassing the closure-capture lifetime issue.
   pfn get_output_dir() : String do
-    match System.env("SIGIL_OUTPUT_DIR") do
+    match Authority.must(System.env("SIGIL_OUTPUT_DIR")) do
     Some(d) -> d
     None    -> "out"
     end
@@ -59,7 +59,7 @@ mod Serve do
                    String.slice_bytes(slug, 0, String.byte_size(slug) - 5)
                  else slug end
       let path = Path.join(output_dir, bare ++ ".html")
-      match File.read(path) do
+      match Authority.must(File.read(path)) do
       Err(_)   -> HttpServer.text(conn, 404, "Not Found")
       Ok(html) -> HttpServer.html(conn, 200, inject_reload(html))
       end
@@ -104,7 +104,7 @@ mod Serve do
       -- (Perceus sees two consecutive uses and correctly inserts IncRC; using
       -- path inside a match arm after the scrutinee consumed it is less reliable).
       let ct = mime_type(path)
-      match File.read(path) do
+      match Authority.must(File.read(path)) do
       Err(_)   -> HttpServer.text(conn, 404, "Not Found")
       Ok(body) -> do
         let c = HttpServer.put_resp_header(conn, "content-type", ct)
@@ -155,7 +155,7 @@ mod Serve do
         else
           let output_dir = get_output_dir()
           let html_path  = Path.join(output_dir, slug ++ ".html")
-          match File.read(html_path) do
+          match Authority.must(File.read(html_path)) do
           Ok(html) -> HttpServer.html(conn, 200, inject_reload(html))
           Err(_)   -> serve_static(slug, conn)
           end
@@ -178,30 +178,29 @@ mod Serve do
   -- HTTP handler and watcher can read fresh copies per request/iteration via
   -- System.env(), avoiding Perceus single-call-closure RC underflow.
   --
-  -- task_spawn uses a zero-capture lambda: fn _ -> Watcher.watch_env()
+  -- Task.async is given a zero-capture lambda: fn -> Watcher.watch_env()
   -- Watcher.watch_env() reads SIGIL_CONTENT_DIR from the environment, so the
   -- closure has no heap-allocated fields for the march scheduler to RC-manage,
   -- which was the root cause of the previous crash in compiled binaries.
   pfn prun(content_dir : String, output_dir : String, static_dir : String, port : Int) : Unit do
-    let _ = System.put_env("SIGIL_OUTPUT_DIR", output_dir)
-    let _ = System.put_env("SIGIL_STATIC_DIR", static_dir)
-    let _ = System.put_env("SIGIL_CONTENT_DIR", content_dir)
+    let _ = Authority.must(System.put_env("SIGIL_OUTPUT_DIR", output_dir))
+    let _ = Authority.must(System.put_env("SIGIL_STATIC_DIR", static_dir))
+    let _ = Authority.must(System.put_env("SIGIL_CONTENT_DIR", content_dir))
     let build_site = { content_dir: content_dir, output_dir: output_dir, static_dir: static_dir,
                        title: "", base_url: "" }
     let _ = Build.run(build_site)
     println("[sigil] built")
-    -- Zero-capture lambda: fn _ -> Watcher.watch_env() captures no heap values.
+    -- Zero-capture lambda: fn -> Watcher.watch_env() captures no heap values.
     -- Watcher.watch_env reads SIGIL_CONTENT_DIR from the environment set above.
-    let _ = task_spawn(fn _ -> Watcher.watch_env())
+    let _ = Authority.must(Task.async(fn -> Watcher.watch_env()))
     println("[sigil] serving http://localhost:" ++ int_to_string(port))
     println("[sigil] press Ctrl+C to stop")
-    -- Use http_server_listen directly instead of the HttpServer.plug/listen pipeline.
-    -- The plug/listen path creates an intermediate closure that captures the plugs list;
-    -- Perceus treats the plugs capture as single-use, so it is freed after the first
-    -- request, causing RC underflow on the second.  Calling http_server_listen with
-    -- our own stateless router closure (fn conn -> router(conn), no captures) avoids
-    -- that closure-capture lifetime issue entirely.
-    let _ = http_server_listen(port, 1000, 60, fn conn -> router(conn))
+    -- One stateless plug (fn conn -> router(conn), no captures). This used to
+    -- call the http_server_listen builtin directly to dodge an RC underflow in
+    -- the plug/listen pipeline; the builtin is now stdlib-internal, and
+    -- HttpServer.listen no longer shows that problem (checked over repeated
+    -- requests against a running server).
+    let _ = HttpServer.listen(HttpServer.plug(HttpServer.new(port), fn conn -> router(conn)))
   end
 
   fn run(site : Config.Site, port : Int) : Unit do
@@ -233,39 +232,39 @@ mod Serve do
 
   pfn prun_with_selector(content_dir : String, output_dir : String, static_dir : String,
                           lib_dir : String, sel, port : Int) : Unit do
-    let _ = System.put_env("SIGIL_OUTPUT_DIR", output_dir)
-    let _ = System.put_env("SIGIL_STATIC_DIR", static_dir)
-    let _ = System.put_env("SIGIL_CONTENT_DIR", content_dir)
+    let _ = Authority.must(System.put_env("SIGIL_OUTPUT_DIR", output_dir))
+    let _ = Authority.must(System.put_env("SIGIL_STATIC_DIR", static_dir))
+    let _ = Authority.must(System.put_env("SIGIL_CONTENT_DIR", content_dir))
     let _ = if String.is_empty(lib_dir) do ()
-            else System.put_env("SIGIL_LIB_DIR", lib_dir)
+            else Authority.must(System.put_env("SIGIL_LIB_DIR", lib_dir))
             end
     -- Initial build with the caller-supplied selector.
     let build_site = { content_dir: content_dir, output_dir: output_dir,
                        static_dir: static_dir, title: "", base_url: "" }
     let _ = Build.run_with_selector(build_site, sel)
     let _ = println("[sigil] built")
-    let _ = task_spawn(fn _ -> Watcher.watch_env())
+    let _ = Authority.must(Task.async(fn -> Watcher.watch_env()))
     let _ = println("[sigil] serving http://localhost:" ++ int_to_string(port))
     let _ = println("[sigil] press Ctrl+C to stop")
-    let _ = http_server_listen(port, 1000, 60, fn conn -> router(conn))
+    let _ = HttpServer.listen(HttpServer.plug(HttpServer.new(port), fn conn -> router(conn)))
   end
 
   pfn prun_with_selector_and_index(content_dir : String, output_dir : String, static_dir : String,
                                     lib_dir : String, sel, idx_fn, port : Int) : Unit do
-    let _ = System.put_env("SIGIL_OUTPUT_DIR", output_dir)
-    let _ = System.put_env("SIGIL_STATIC_DIR", static_dir)
-    let _ = System.put_env("SIGIL_CONTENT_DIR", content_dir)
+    let _ = Authority.must(System.put_env("SIGIL_OUTPUT_DIR", output_dir))
+    let _ = Authority.must(System.put_env("SIGIL_STATIC_DIR", static_dir))
+    let _ = Authority.must(System.put_env("SIGIL_CONTENT_DIR", content_dir))
     let _ = if String.is_empty(lib_dir) do ()
-            else System.put_env("SIGIL_LIB_DIR", lib_dir)
+            else Authority.must(System.put_env("SIGIL_LIB_DIR", lib_dir))
             end
     let build_site = { content_dir: content_dir, output_dir: output_dir,
                        static_dir: static_dir, title: "", base_url: "" }
     let _ = Build.run_with_selector_and_index(build_site, sel, idx_fn)
     let _ = println("[sigil] built")
-    let _ = task_spawn(fn _ -> Watcher.watch_env())
+    let _ = Authority.must(Task.async(fn -> Watcher.watch_env()))
     let _ = println("[sigil] serving http://localhost:" ++ int_to_string(port))
     let _ = println("[sigil] press Ctrl+C to stop")
-    let _ = http_server_listen(port, 1000, 60, fn conn -> router(conn))
+    let _ = HttpServer.listen(HttpServer.plug(HttpServer.new(port), fn conn -> router(conn)))
   end
 
 end

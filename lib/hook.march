@@ -29,7 +29,7 @@ mod Hook do
         let ok  = Process.ok(r)
         let out = Process.stdout(r)
         let err = Process.stderr(r)
-        let _   = if String.is_empty(out) do () else println(out) end
+        let _   = if String.is_empty(out) do () else Authority.ignore(println(out)) end
         if ok do Ok(()) else Err("hook exited non-zero: " ++ err) end
       end
       end

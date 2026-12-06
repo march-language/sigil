@@ -38,7 +38,7 @@ mod Esbuild do
     Ok(r)  -> do
       let ok  = Process.ok(r)
       let err = Process.stderr(r)
-      let _   = if String.is_empty(err) do () else println(err) end
+      let _   = if String.is_empty(err) do () else Authority.ignore(println(err)) end
       if ok do Ok(()) else Err("esbuild failed") end
     end
     end

@@ -54,7 +54,7 @@ mod Build do
   -- per iteration (Dir.exists + Dir.list_full, or is_content + Cons), which Perceus
   -- handles reliably for a borrowed-then-consumed parameter.
   fn collect_md(dir : String) : List(String) do
-    match Dir.list_full(dir) do
+    match Authority.must(Dir.list_full(dir)) do
     Err(_) -> Nil
     Ok(entries) -> List.reverse(collect_md_walk(entries, Nil))
     end
@@ -64,8 +64,8 @@ mod Build do
     match work do
     Nil -> acc
     Cons(p, rest) -> do
-      if Dir.exists(p) do
-        let sub = match Dir.list_full(p) do Ok(es) -> es | Err(_) -> Nil end
+      if Authority.must(Dir.exists(p)) do
+        let sub = match Authority.must(Dir.list_full(p)) do Ok(es) -> es | Err(_) -> Nil end
         collect_md_walk(List.append(sub, rest), acc)
       else
         if is_content(p) do collect_md_walk(rest, Cons(p, acc))
@@ -308,18 +308,18 @@ mod Build do
     let output_dir_p2a  = "" ++ output_dir
     let output_dir_p2b  = "" ++ output_dir
     let output_dir_cpy  = "" ++ output_dir
-    match Dir.mkdir_p(output_dir_mk) do
+    match Authority.must(Dir.mkdir_p(output_dir_mk)) do
     Err(e) -> Err("cannot create output dir: " ++ fmt_err(e))
     Ok(_) -> do
       -- Pass 1: list content_dir and build the site index.
-      match Dir.list_full(content_dir_p1) do
+      match Authority.must(Dir.list_full(content_dir_p1)) do
       Err(e) -> Err("cannot list content dir: " ++ fmt_err(e))
       Ok(_) -> do
         -- collect_md does the real recursive gather on a fresh owned copy.
         let md_paths_p1 = collect_md(content_dir_r1)
         let idx         = collect_index(content_root_p1, md_paths_p1, SiteIndex.empty())
         -- Pass 2a: list content_dir again for the render pass.
-        match Dir.list_full(content_dir_p2) do
+        match Authority.must(Dir.list_full(content_dir_p2)) do
         Err(e) -> Err("cannot list content dir (pass 2): " ++ fmt_err(e))
         Ok(_) -> do
           let md_paths_p2 = collect_md(content_dir_r2)
@@ -369,7 +369,7 @@ mod Build do
     -- inserts the right IncRCs.  content_root is borrowed by rel_slug.
     let slug    = rel_slug(content_root, src)
     let on_meta = fn ms -> Page.decode(src, ms)
-    match File.read(src) do
+    match Authority.must(File.read(src)) do
     -- Don't swallow a read failure silently: warn so the index/sitemap/feed
     -- omission is visible (pass 2 separately surfaces it as a hard error).
     Err(_) -> do
@@ -416,7 +416,7 @@ mod Build do
     Cons(src, rest) ->
       let out2  = "" ++ output_dir
       let root2 = "" ++ content_root
-      let t     = task_spawn(fn _ -> build_page_layout(out2, root2, sel, src))
+      let t     = Authority.must(Task.async(fn -> build_page_layout(out2, root2, sel, src)))
       spawn_layout_tasks(output_dir, content_root, sel, rest, Cons(t, acc))
     end
   end
@@ -447,7 +447,7 @@ mod Build do
     let slug    = rel_slug(content_root, src)
     let on_err  = fn e -> Err("cannot read " ++ src ++ ": " ++ fmt_err(e))
     let on_meta = fn ms -> Page.decode(src, ms)
-    match File.read(src) do
+    match Authority.must(File.read(src)) do
     Err(e) -> on_err(e)
     Ok(content) -> do
       -- RC note: FrontMatter.split(content:own) consumes content in a single call.
@@ -495,10 +495,10 @@ mod Build do
           -- first.  Compute the parent by trimming at the last "/" (avoids the
           -- Path.dirname stdlib path helpers, which share the Some(0) crash bug).
           let out_parent = PathUtil.parent_dir(out)
-          match Dir.mkdir_p(out_parent) do
+          match Authority.must(Dir.mkdir_p(out_parent)) do
           Err(e) -> Err("cannot create " ++ out_parent ++ ": " ++ fmt_err(e))
           Ok(_) ->
-          match File.write(out, IOList.to_string(html)) do
+          match Authority.must(File.write(out, IOList.to_string(html))) do
           Err(e) -> Err("cannot write " ++ out ++ ": " ++ fmt_err(e))
           Ok(_)  -> Ok(())
           end

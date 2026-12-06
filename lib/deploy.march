@@ -14,10 +14,10 @@ mod Deploy do
   fn cloudflare_pages(output_dir : String, project : String) : Result(Unit, String) do
     let _ = println("[deploy] cloudflare pages → " ++ project)
     let args = Cons("pages", Cons("deploy", Cons(output_dir, Cons("--project-name", Cons(project, Nil)))))
-    match Process.run("wrangler", args) do
+    match Authority.must(Process.run("wrangler", args)) do
     Err(_) -> do
       let install_cmd =
-        if File.exists("/opt/homebrew/bin/brew") || File.exists("/usr/local/bin/brew") do
+        if Authority.must(File.exists("/opt/homebrew/bin/brew")) || Authority.must(File.exists("/usr/local/bin/brew")) do
           "brew install wrangler"
         else
           "npm install -g wrangler"
@@ -28,8 +28,8 @@ mod Deploy do
       let ok  = Process.ok(r)
       let out = Process.stdout(r)
       let err = Process.stderr(r)
-      let _   = if String.is_empty(out) do () else println(out) end
-      let _   = if String.is_empty(err) do () else println(err) end
+      let _   = if String.is_empty(out) do () else Authority.ignore(println(out)) end
+      let _   = if String.is_empty(err) do () else Authority.ignore(println(err)) end
       if ok do Ok(())
       else Err("wrangler pages deploy failed")
       end

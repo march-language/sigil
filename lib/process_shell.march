@@ -16,7 +16,7 @@ mod ProcessShell do
   -- failed) so each caller keeps its own error-message formatting; only a
   -- spawn-level error (Process.run itself returning Err) short-circuits.
   fn run_with_retries(cmd : String, attempts_left : Int) : Result(Process.ProcessResult, String) do
-    match Process.run("sh", Cons("-lc", Cons(cmd, Nil))) do
+    match Authority.must(Process.run("sh", Cons("-lc", Cons(cmd, Nil)))) do
     Err(e) -> Err(e)
     Ok(r)  -> do
       let ok            = Process.ok(r)
