@@ -155,9 +155,16 @@ mod Serve do
         else
           let output_dir = get_output_dir()
           let html_path  = Path.join(output_dir, slug ++ ".html")
+          -- A directory with its own index.html (static/noise/index.html is
+          -- served at /noise/), as any static host would resolve it.
+          let index_path = Path.join(Path.join(get_output_dir(), slug), "index.html")
           match Authority.must(File.read(html_path)) do
           Ok(html) -> HttpServer.html(conn, 200, inject_reload(html))
-          Err(_)   -> serve_static(slug, conn)
+          Err(_)   ->
+            match Authority.must(File.read(index_path)) do
+            Ok(html) -> HttpServer.html(conn, 200, inject_reload(html))
+            Err(_)   -> serve_static(slug, conn)
+            end
           end
         end
       end
