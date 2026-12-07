@@ -60,8 +60,8 @@ mod SiteConfig do
   -- A missing or unreadable file yields the unchanged defaults.
   fn load(path : String, def_content : String, def_output : String,
           def_static : String, def_title : String, def_base : String) : Result(Config.Site, String) do
-    if File.exists(path) do
-      match File.read(path) do
+    if Authority.must(File.exists(path)) do
+      match Authority.must(File.read(path)) do
       Err(_) ->
         Ok({ content_dir: def_content, output_dir: def_output, static_dir: def_static,
              title: def_title, base_url: def_base })

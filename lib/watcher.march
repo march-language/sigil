@@ -11,7 +11,7 @@ mod Watcher do
   -- avoiding Perceus RC underflow issues in TCO loops that would occur if
   -- output_dir were passed as a loop parameter and used multiple times per iteration.
   pfn get_output_dir() : String do
-    match System.env("SIGIL_OUTPUT_DIR") do
+    match Authority.must(System.env("SIGIL_OUTPUT_DIR")) do
     Some(d) -> d
     None    -> "out"
     end
@@ -21,7 +21,7 @@ mod Watcher do
   -- Serve.prun sets SIGIL_CONTENT_DIR before spawning the watcher task so that
   -- watch_env() can be called as a zero-capture lambda (no closure fields).
   fn get_content_dir() : String do
-    match System.env("SIGIL_CONTENT_DIR") do
+    match Authority.must(System.env("SIGIL_CONTENT_DIR")) do
     Some(d) -> d
     None    -> "content"
     end
@@ -32,7 +32,7 @@ mod Watcher do
   end
 
   fn read_version(output_dir : String) : Int do
-    match File.read(version_path(output_dir)) do
+    match Authority.must(File.read(version_path(output_dir))) do
     Err(_) -> 0
     Ok(s)  ->
       match string_to_int(String.trim(s)) do
@@ -45,14 +45,14 @@ mod Watcher do
   fn write_version(output_dir : String, n : Int) : Result(Unit, String) do
     let path = version_path(output_dir)
     let data = int_to_string(n)
-    match File.write(path, data) do
+    match Authority.must(File.write(path, data)) do
     Err(e) -> Err(to_string(e))
     Ok(_)  -> Ok(())
     end
   end
 
   pfn mtime_acc(acc : Int, path : String) : Int do
-    match File.mtime(path) do
+    match Authority.must(File.mtime(path)) do
     Err(_) -> acc
     Ok(m)  -> if m > acc do m else acc end
     end
@@ -69,7 +69,7 @@ mod Watcher do
   -- watch the static asset tree (CSS/JS/images) so edits there trigger a rebuild.
   -- Mirrors Build.collect_md_walk's tail-recursive worklist discipline.
   fn max_mtime_tree(dir : String) : Int do
-    match Dir.list_full(dir) do
+    match Authority.must(Dir.list_full(dir)) do
     Err(_)      -> 0
     Ok(entries) -> mtime_walk(entries, 0)
     end
@@ -79,8 +79,8 @@ mod Watcher do
     match work do
     Nil -> acc
     Cons(p, rest) -> do
-      if Dir.exists(p) do
-        let sub = match Dir.list_full(p) do Ok(es) -> es | Err(_) -> Nil end
+      if Authority.must(Dir.exists(p)) do
+        let sub = match Authority.must(Dir.list_full(p)) do Ok(es) -> es | Err(_) -> Nil end
         mtime_walk(List.append(sub, rest), acc)
       else
         mtime_walk(rest, mtime_acc(acc, p))
@@ -93,7 +93,7 @@ mod Watcher do
   -- changing count lets the watcher notice DELETIONS (which lower the max mtime
   -- and would otherwise never trigger a rebuild).
   fn count_tree(dir : String) : Int do
-    match Dir.list_full(dir) do
+    match Authority.must(Dir.list_full(dir)) do
     Err(_)      -> 0
     Ok(entries) -> count_walk(entries, 0)
     end
@@ -103,8 +103,8 @@ mod Watcher do
     match work do
     Nil -> acc
     Cons(p, rest) -> do
-      if Dir.exists(p) do
-        let sub = match Dir.list_full(p) do Ok(es) -> es | Err(_) -> Nil end
+      if Authority.must(Dir.exists(p)) do
+        let sub = match Authority.must(Dir.list_full(p)) do Ok(es) -> es | Err(_) -> Nil end
         count_walk(List.append(sub, rest), acc)
       else
         count_walk(rest, acc + 1)
@@ -117,7 +117,7 @@ mod Watcher do
   -- Returns Ok(()) when the build exits 0, Err(msg) otherwise.
   pfn rebuild_binary() : Result(Unit, String) do
     let _ = println("[sigil] rebuilding binary with forge build...")
-    match Process.run("forge", Cons("build", Nil)) do
+    match Authority.must(Process.run("forge", Cons("build", Nil))) do
     Err(e) -> Err("forge build failed to spawn: " ++ e)
     Ok(r)  -> do
       -- Extract all three fields before any conditional so Perceus sees all
@@ -125,11 +125,11 @@ mod Watcher do
       let ok  = Process.ok(r)
       let out = Process.stdout(r)
       let err = Process.stderr(r)
-      let _   = if String.is_empty(out) do () else println(out) end
+      let _   = if String.is_empty(out) do () else Authority.ignore(println(out)) end
       if ok do
         Ok(())
       else
-        let _   = if String.is_empty(err) do () else println(err) end
+        let _   = if String.is_empty(err) do () else Authority.ignore(println(err)) end
         Err("forge build exited non-zero")
       end
     end
@@ -139,7 +139,7 @@ mod Watcher do
   -- Snapshot the current lib mtime so the first watch_loop iteration does not
   -- false-positive a rebuild (lib_mtime would otherwise beat last_lib_mtime=0).
   pfn initial_lib_mtime() : Int do
-    match System.env("SIGIL_LIB_DIR") do
+    match Authority.must(System.env("SIGIL_LIB_DIR")) do
     Some(d) -> max_mtime_tree(d)
     None    -> 0
     end
@@ -158,8 +158,8 @@ mod Watcher do
   fn watch(content_dir : String) : Unit do
     let c1            = get_content_dir()
     let c2            = get_content_dir()
-    let s1            = match System.env("SIGIL_STATIC_DIR") do Some(d) -> d | None -> "static" end
-    let s2            = match System.env("SIGIL_STATIC_DIR") do Some(d) -> d | None -> "static" end
+    let s1            = match Authority.must(System.env("SIGIL_STATIC_DIR")) do Some(d) -> d | None -> "static" end
+    let s2            = match Authority.must(System.env("SIGIL_STATIC_DIR")) do Some(d) -> d | None -> "static" end
     let content_mtime = max_mtime(c1)
     let static_mtime  = max_mtime_tree(s1)
     let init_mtime    = if content_mtime > static_mtime do content_mtime else static_mtime end
@@ -167,11 +167,11 @@ mod Watcher do
     watch_loop(content_dir, init_mtime, init_count, initial_lib_mtime(), 0)
   end
 
-  -- Zero-capture entry point for task_spawn.  Reads content_dir from the
+  -- Zero-capture entry point for Task.async.  Reads content_dir from the
   -- SIGIL_CONTENT_DIR process environment variable set by Serve.prun, so the
   -- spawned lambda captures no heap values and the march task scheduler does not
   -- need to RC-manage any closure fields.
-  --   task_spawn(fn _ -> Watcher.watch_env())
+  --   Task.async(fn -> Watcher.watch_env())
   fn watch_env() : Unit do
     watch(get_content_dir())
   end
@@ -181,16 +181,16 @@ mod Watcher do
 
     -- Poll content (.md files) and static asset tree for changes.
     let content_mtime = max_mtime(content_dir)
-    let static_watch  = match System.env("SIGIL_STATIC_DIR") do Some(d) -> d | None -> "static" end
+    let static_watch  = match Authority.must(System.env("SIGIL_STATIC_DIR")) do Some(d) -> d | None -> "static" end
     let static_mtime  = max_mtime_tree(static_watch)
     let current = if content_mtime > static_mtime do content_mtime else static_mtime end
-    let static_watch2 = match System.env("SIGIL_STATIC_DIR") do Some(d) -> d | None -> "static" end
+    let static_watch2 = match Authority.must(System.env("SIGIL_STATIC_DIR")) do Some(d) -> d | None -> "static" end
     let count = count_tree(content_dir) + count_tree(static_watch2)
 
     -- Poll the lib source directory (SIGIL_LIB_DIR) for .march file changes.
     -- A change means the binary must be recompiled; we rebuild then exit so the
     -- user (or a watch loop) can restart the server with the new binary.
-    let lib_mtime = match System.env("SIGIL_LIB_DIR") do
+    let lib_mtime = match Authority.must(System.env("SIGIL_LIB_DIR")) do
                     Some(d) -> max_mtime_tree(d)
                     None    -> 0
                     end
@@ -209,12 +209,12 @@ mod Watcher do
         let _ = println("[sigil] binary rebuilt — restarting server")
         -- Exit cleanly; the browser WebSocket reconnect script reloads the
         -- page once the user (or a restart loop) brings the server back up.
-        Process.exit(0)
+        Authority.must(Process.exit(0))
       end
     else
       if content_changed do
         let output_dir = get_output_dir()
-        let static_dir = match System.env("SIGIL_STATIC_DIR") do Some(d) -> d | None -> "static" end
+        let static_dir = match Authority.must(System.env("SIGIL_STATIC_DIR")) do Some(d) -> d | None -> "static" end
         let site = { content_dir: content_dir, output_dir: output_dir, static_dir: static_dir,
                      title: "", base_url: "" }
         match Build.run(site) do

@@ -84,7 +84,7 @@ mod Scaffold do
 
   -- Write a single file, mapping any I/O error to a friendly message.
   pfn write_file(path : String, contents : String) : Result(Unit, String) do
-    match File.write(path, contents) do
+    match Authority.must(File.write(path, contents)) do
     Err(e) -> Err("cannot write " ++ path ++ ": " ++ fmt_err(e))
     Ok(_)  -> Ok(())
     end
@@ -92,7 +92,7 @@ mod Scaffold do
 
   -- Create a directory (with parents), mapping errors to a friendly message.
   pfn make_dir(path : String) : Result(Unit, String) do
-    match Dir.mkdir_p(path) do
+    match Authority.must(Dir.mkdir_p(path)) do
     Err(e) -> Err("cannot create directory " ++ path ++ ": " ++ fmt_err(e))
     Ok(_)  -> Ok(())
     end
@@ -102,7 +102,7 @@ mod Scaffold do
   -- Refuses if `dir` already exists (safest: avoids clobbering user files).
   -- On success returns Ok(()); the caller prints next-step instructions.
   fn create(dir : String) : Result(Unit, String) do
-    if Dir.exists(dir) do
+    if Authority.must(Dir.exists(dir)) do
       Err("target directory already exists: " ++ dir ++ " (refusing to overwrite)")
     else
       -- Keep an independent copy of `dir` so a partial failure mid-scaffold can be
@@ -181,7 +181,7 @@ mod Scaffold do
     match make_dir(posts_dir) do
     Err(m) -> Err(m)
     Ok(_)  ->
-      if File.exists(filepath) do
+      if Authority.must(File.exists(filepath)) do
         Err("file already exists: " ++ filepath)
       else
         let title_copy = "" ++ title

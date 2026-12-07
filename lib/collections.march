@@ -73,7 +73,7 @@ mod Collections do
   -- ─── Tag index pages ─────────────────────────────────────────────────────────
   pfn build_tag_dir(output_dir : String) : Result(Unit, String) do
     let tag_dir = Path.join(output_dir, "tag")
-    match Dir.mkdir_p(tag_dir) do
+    match Authority.must(Dir.mkdir_p(tag_dir)) do
     Err(e) -> Err("cannot create tag dir: " ++ fmt_err(e))
     Ok(_) -> Ok(())
     end
@@ -113,7 +113,7 @@ mod Collections do
         |> IOList.append(IOList.from_string("</ul>"))
     let page_html = Html.layout(title, IOList.empty(), body_html)
     let path = Path.join(Path.join(output_dir, "tag"), slug ++ ".html")
-    match File.write(path, IOList.to_string(page_html)) do
+    match Authority.must(File.write(path, IOList.to_string(page_html))) do
     Err(e) -> Err("cannot write tag page " ++ path ++ ": " ++ fmt_err(e))
     Ok(_) -> Ok(())
     end
@@ -134,7 +134,7 @@ mod Collections do
   pfn write_sitemap(output_dir : String, base_url : String, entries) : Result(Unit, String) do
     let xml = sitemap_xml(base_url, entries)
     let path = Path.join(output_dir, "sitemap.xml")
-    match File.write(path, xml) do
+    match Authority.must(File.write(path, xml)) do
     Err(e) -> Err("cannot write sitemap: " ++ fmt_err(e))
     Ok(_) -> Ok(())
     end
@@ -172,7 +172,7 @@ mod Collections do
   pfn write_feed(output_dir : String, site_title : String, base_url : String, entries) : Result(Unit, String) do
     let xml = feed_xml(site_title, base_url, entries)
     let path = Path.join(output_dir, "feed.xml")
-    match File.write(path, xml) do
+    match Authority.must(File.write(path, xml)) do
     Err(e) -> Err("cannot write feed: " ++ fmt_err(e))
     Ok(_) -> Ok(())
     end
@@ -237,7 +237,7 @@ mod Collections do
       end
     end
     let path = Path.join(output_dir, "index.html")
-    match File.write(path, IOList.to_string(page_html)) do
+    match Authority.must(File.write(path, IOList.to_string(page_html))) do
     Err(e) -> Err("cannot write index: " ++ fmt_err(e))
     Ok(_) -> Ok(())
     end

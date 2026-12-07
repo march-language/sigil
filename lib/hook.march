@@ -22,7 +22,7 @@ mod Hook do
   fn shell(cmd : String) : Fn do
     Fn(fn _ ->
       let _ = println("[hook] " ++ cmd)
-      match Process.run("sh", Cons("-c", Cons(cmd, Nil))) do
+      match Authority.must(Process.run("sh", Cons("-c", Cons(cmd, Nil)))) do
       Err(e) -> Err("hook failed to spawn: " ++ e)
       Ok(r)  -> do
         -- Extract all fields before any conditional so Perceus sees all three
@@ -30,7 +30,7 @@ mod Hook do
         let ok   = Process.ok(r)
         let out  = Process.stdout(r)
         let err  = Process.stderr(r)
-        let _    = if String.is_empty(out) do () else println(out) end
+        let _    = if String.is_empty(out) do () else Authority.ignore(println(out)) end
         if ok do Ok(())
         else Err("hook exited non-zero: " ++ err)
         end
