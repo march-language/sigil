@@ -5,6 +5,7 @@ mod TestMd do
   needs IO.FileRead
   needs IO.FileWrite
   needs IO.Process
+  needs IO.NetListen
 
   describe "MdRender" do
     test "renders Para with text" do

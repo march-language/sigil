@@ -9,7 +9,12 @@ mod Page do
     draft       : Bool,
     nav_order   : Int,
     description : String,
-    slug        : String
+    slug        : String,
+    -- Every "key: value" pair found in the front-matter, verbatim (including
+    -- ones already surfaced above as dedicated fields). Lets a layout read a
+    -- site-specific key — e.g. `repo_url` on a projects collection — without
+    -- sigil having to know about it. Use `field` to look one up.
+    extras      : List((String, String))
   }
 
   -- Derive the slug (filename without extension) from a source path.
@@ -46,6 +51,40 @@ mod Page do
     end
   end
 
+  -- Collect every "key: value" line into a List((String, String)), in
+  -- source order. Lines that don't split on ": " (blank lines, YAML list
+  -- continuations, etc.) are skipped rather than erroring — this mirrors
+  -- get_field's leniency, since front-matter here is a simple flat mapping.
+  pfn parse_all_fields(lines : List(String)) : List((String, String)) do
+    match lines do
+    Nil -> Nil
+    Cons(line, rest) ->
+      match String.split_first(line, ": ") do
+      None      -> parse_all_fields(rest)
+      Some(pair) ->
+        match pair do
+        (k, v) -> Cons((string_trim(k), string_trim(v)), parse_all_fields(rest))
+        end
+      end
+    end
+  end
+
+  -- Look up a front-matter key that isn't one of Meta's dedicated fields
+  -- (e.g. a site-specific key like `repo_url` on a projects collection).
+  fn field(m : Meta, key : String) : Option(String) do
+    field_go(m.extras, key)
+  end
+
+  pfn field_go(pairs : List((String, String)), key : String) : Option(String) do
+    match pairs do
+    Nil -> None
+    Cons(pair, rest) ->
+      match pair do
+      (k, v) -> if k == key do Some(v) else field_go(rest, key) end
+      end
+    end
+  end
+
   -- Decode a YAML string into page metadata.
   -- Uses `src_path` to derive the default title (slug from filename).
   -- Missing fields get sensible defaults:
@@ -67,7 +106,8 @@ mod Page do
         draft: false,
         nav_order: 0,
         description: "",
-        slug: "" }
+        slug: "",
+        extras: Nil }
     else
       -- Split the front-matter into lines ONCE; get_field consumes a list each
       -- call, but Perceus inserts an IncRC (a refcount bump, not a deep copy)
@@ -116,7 +156,8 @@ mod Page do
         draft: draft,
         nav_order: nav_order,
         description: description,
-        slug: "" }
+        slug: "",
+        extras: parse_all_fields(lines) }
     end
   end
 
@@ -149,7 +190,8 @@ mod Page do
       draft: m.draft,
       nav_order: m.nav_order,
       description: m.description,
-      slug: m.slug }
+      slug: m.slug,
+      extras: m.extras }
   end
 
   -- Return a new Meta with the slug field replaced.  The slug is the page's
@@ -164,7 +206,8 @@ mod Page do
       draft: m.draft,
       nav_order: m.nav_order,
       description: m.description,
-      slug: s }
+      slug: s,
+      extras: m.extras }
   end
 
   -- Accessor for nav_order — drives sidebar ordering in custom layouts.

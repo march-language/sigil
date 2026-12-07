@@ -83,13 +83,14 @@ mod Serve do
   -- Infer MIME type from a file path's extension.
   pfn mime_type(path : String) : String do
     if String.ends_with(path, ".css") do "text/css"
+    else if String.ends_with(path, ".mjs") do "application/javascript"
     else if String.ends_with(path, ".js") do "application/javascript"
     else if String.ends_with(path, ".xml") do "application/xml; charset=utf-8"
     else if String.ends_with(path, ".json") do "application/json"
     else if String.ends_with(path, ".svg") do "image/svg+xml"
     else if String.ends_with(path, ".ico") do "image/x-icon"
     else "application/octet-stream"
-    end end end end end end
+    end end end end end end end
   end
 
   -- Serve a static asset (CSS, JS, XML, images, etc.) from the output directory.
@@ -154,9 +155,16 @@ mod Serve do
         else
           let output_dir = get_output_dir()
           let html_path  = Path.join(output_dir, slug ++ ".html")
+          -- A directory with its own index.html (static/noise/index.html is
+          -- served at /noise/), as any static host would resolve it.
+          let index_path = Path.join(Path.join(get_output_dir(), slug), "index.html")
           match Authority.must(File.read(html_path)) do
           Ok(html) -> HttpServer.html(conn, 200, inject_reload(html))
-          Err(_)   -> serve_static(slug, conn)
+          Err(_)   ->
+            match Authority.must(File.read(index_path)) do
+            Ok(html) -> HttpServer.html(conn, 200, inject_reload(html))
+            Err(_)   -> serve_static(slug, conn)
+            end
           end
         end
       end
@@ -182,9 +190,9 @@ mod Serve do
   -- closure has no heap-allocated fields for the march scheduler to RC-manage,
   -- which was the root cause of the previous crash in compiled binaries.
   pfn prun(content_dir : String, output_dir : String, static_dir : String, port : Int) : Unit do
-    let _ = System.put_env("SIGIL_OUTPUT_DIR", output_dir)
-    let _ = System.put_env("SIGIL_STATIC_DIR", static_dir)
-    let _ = System.put_env("SIGIL_CONTENT_DIR", content_dir)
+    let _ = Authority.must(System.put_env("SIGIL_OUTPUT_DIR", output_dir))
+    let _ = Authority.must(System.put_env("SIGIL_STATIC_DIR", static_dir))
+    let _ = Authority.must(System.put_env("SIGIL_CONTENT_DIR", content_dir))
     let build_site = { content_dir: content_dir, output_dir: output_dir, static_dir: static_dir,
                        title: "", base_url: "" }
     let _ = Build.run(build_site)
@@ -228,9 +236,9 @@ mod Serve do
 
   pfn prun_with_selector(content_dir : String, output_dir : String, static_dir : String,
                           lib_dir : String, sel, port : Int) : Unit do
-    let _ = System.put_env("SIGIL_OUTPUT_DIR", output_dir)
-    let _ = System.put_env("SIGIL_STATIC_DIR", static_dir)
-    let _ = System.put_env("SIGIL_CONTENT_DIR", content_dir)
+    let _ = Authority.must(System.put_env("SIGIL_OUTPUT_DIR", output_dir))
+    let _ = Authority.must(System.put_env("SIGIL_STATIC_DIR", static_dir))
+    let _ = Authority.must(System.put_env("SIGIL_CONTENT_DIR", content_dir))
     let _ = if String.is_empty(lib_dir) do ()
             else Authority.ignore(System.put_env("SIGIL_LIB_DIR", lib_dir))
             end
@@ -247,9 +255,9 @@ mod Serve do
 
   pfn prun_with_selector_and_index(content_dir : String, output_dir : String, static_dir : String,
                                     lib_dir : String, sel, idx_fn, port : Int) : Unit do
-    let _ = System.put_env("SIGIL_OUTPUT_DIR", output_dir)
-    let _ = System.put_env("SIGIL_STATIC_DIR", static_dir)
-    let _ = System.put_env("SIGIL_CONTENT_DIR", content_dir)
+    let _ = Authority.must(System.put_env("SIGIL_OUTPUT_DIR", output_dir))
+    let _ = Authority.must(System.put_env("SIGIL_STATIC_DIR", static_dir))
+    let _ = Authority.must(System.put_env("SIGIL_CONTENT_DIR", content_dir))
     let _ = if String.is_empty(lib_dir) do ()
             else Authority.ignore(System.put_env("SIGIL_LIB_DIR", lib_dir))
             end

@@ -177,7 +177,7 @@ mod Watcher do
   end
 
   pfn watch_loop(content_dir : String, last_mtime : Int, last_count : Int, last_lib_mtime : Int, version : Int) : Unit do
-    let _ = System.cmd("sleep", Cons("0.3", Nil))
+    let _ = Authority.must(System.cmd("sleep", Cons("0.3", Nil)))
 
     -- Poll content (.md files) and static asset tree for changes.
     let content_mtime = max_mtime(content_dir)

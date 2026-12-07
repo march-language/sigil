@@ -112,7 +112,7 @@ mod Scaffold do
       match create_files(dir) do
       Ok(_)  -> Ok(())
       Err(m) -> do
-        let _ = Dir.rm_rf(dir_clean)
+        let _ = Authority.must(Dir.rm_rf(dir_clean))
         Err(m)
       end
       end
