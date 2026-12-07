@@ -42,7 +42,7 @@ mod TestSigil do
       let _ = File.write(Path.join(content_dir, "hello.md"), "Hello")
       let site = { content_dir: content_dir, output_dir: output_dir, static_dir: "/tmp/no_static", title: "", base_url: "" }
       let _ = Build.run(site)
-      let html = match File.read(Path.join(output_dir, "hello.html")) do
+      let html = match Authority.must(File.read(Path.join(output_dir, "hello.html"))) do
                  Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(html, "Hello"))
       let _ = Dir.rm_rf(tmp)
@@ -57,7 +57,7 @@ mod TestSigil do
                          "# Notebook\n\n```march\nlet x = 6 * 7\n```")
       let site = { content_dir: content_dir, output_dir: output_dir, static_dir: "/tmp/no_static", title: "", base_url: "" }
       let _ = Build.run(site)
-      let html = match File.read(Path.join(output_dir, "notebook.html")) do
+      let html = match Authority.must(File.read(Path.join(output_dir, "notebook.html"))) do
                  Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(html, "<h1"))
       assert (String.contains(html, "class=\"language-march\""))
@@ -72,7 +72,7 @@ mod TestSigil do
       let _ = File.write(Path.join(content_dir, "page.md"), "hello")
       let site = { content_dir: content_dir, output_dir: output_dir, static_dir: "/tmp/no_static", title: "", base_url: "" }
       let _ = Build.run(site)
-      let html = match File.read(Path.join(output_dir, "page.html")) do
+      let html = match Authority.must(File.read(Path.join(output_dir, "page.html"))) do
                  Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(html, "<!DOCTYPE html>"))
       let _ = Dir.rm_rf(tmp)
@@ -90,10 +90,10 @@ mod TestSigil do
       -- The two-pass build also generates sitemap.xml, feed.xml, and tag/ dir.
       -- Assert that style.css was NOT copied to output (only .md files get processed).
       let css_out = Path.join(output_dir, "style.css")
-      let css_exists = match File.read(css_out) do Ok(_) -> true | Err(_) -> false end
+      let css_exists = match Authority.must(File.read(css_out)) do Ok(_) -> true | Err(_) -> false end
       assert (not(css_exists))
       let html_out = Path.join(output_dir, "page.html")
-      let html_exists = match File.read(html_out) do Ok(_) -> true | Err(_) -> false end
+      let html_exists = match Authority.must(File.read(html_out)) do Ok(_) -> true | Err(_) -> false end
       assert html_exists
       let _ = Dir.rm_rf(tmp)
     end
@@ -110,8 +110,8 @@ mod TestSigil do
       let site = { content_dir: content_dir, output_dir: output_dir, static_dir: "/tmp/no_static", title: "", base_url: "" }
       let _ = Build.run(site)
       -- Output mirrors the content tree: content/posts/nested.md -> out/posts/nested.html
-      let top_html = match File.read(Path.join(output_dir, "top.html")) do Ok(s) -> s | Err(_) -> "" end
-      let nested_html = match File.read(Path.join(Path.join(output_dir, "posts"), "nested.html")) do Ok(s) -> s | Err(_) -> "" end
+      let top_html = match Authority.must(File.read(Path.join(output_dir, "top.html"))) do Ok(s) -> s | Err(_) -> "" end
+      let nested_html = match Authority.must(File.read(Path.join(Path.join(output_dir, "posts"), "nested.html"))) do Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(top_html, "Top"))
       assert (String.contains(nested_html, "Nested"))
       let _ = Dir.rm_rf(tmp)
@@ -131,7 +131,7 @@ mod TestSigil do
       let _ = File.write(Path.join(content_dir, "post.md"), "# Hello\n\nParagraph text.")
       let site = { content_dir: content_dir, output_dir: output_dir, static_dir: "/tmp/no_static", title: "", base_url: "" }
       let _ = Build.run(site)
-      let html = match File.read(Path.join(output_dir, "post.html")) do
+      let html = match Authority.must(File.read(Path.join(output_dir, "post.html"))) do
                  Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(html, "<h1"))
       assert (String.contains(html, "Hello"))
@@ -154,7 +154,7 @@ mod TestSigil do
                 "---\ntitle: Secret Draft\ndate: 2026-03-02\ndraft: true\n---\n# Secret\n\nBody.")
       let site = { content_dir: content_dir, output_dir: output_dir, static_dir: "/tmp/no_static", title: "My Blog", base_url: "" }
       let _ = Build.run(site)
-      let html = match File.read(Path.join(output_dir, "index.html")) do
+      let html = match Authority.must(File.read(Path.join(output_dir, "index.html"))) do
                  Ok(s) -> s | Err(_) -> "" end
       -- full document with the site title
       assert (String.contains(html, "<!DOCTYPE html>"))
@@ -295,7 +295,7 @@ mod TestSigil do
                          "---\ntitle: My Great Post\n---\n\n# Hello\n")
       let site = { content_dir: content_dir, output_dir: output_dir, static_dir: static_dir, title: "", base_url: "" }
       let _ = Build.run(site)
-      let html = match File.read(Path.join(output_dir, "post.html")) do
+      let html = match Authority.must(File.read(Path.join(output_dir, "post.html"))) do
                  Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(html, "My Great Post"))
       let _ = Dir.rm_rf(tmp)
@@ -313,10 +313,10 @@ mod TestSigil do
                          "# Public\n")
       let site = { content_dir: content_dir, output_dir: output_dir, static_dir: static_dir, title: "", base_url: "" }
       let _ = Build.run(site)
-      let draft_exists = match File.read(Path.join(output_dir, "draft.html")) do
+      let draft_exists = match Authority.must(File.read(Path.join(output_dir, "draft.html"))) do
                          Ok(_) -> true | Err(_) -> false end
       assert (draft_exists == false)
-      let public_exists = match File.read(Path.join(output_dir, "public.html")) do
+      let public_exists = match Authority.must(File.read(Path.join(output_dir, "public.html"))) do
                           Ok(_) -> true | Err(_) -> false end
       assert (public_exists == true)
       let _ = Dir.rm_rf(tmp)
@@ -333,7 +333,7 @@ mod TestSigil do
       let _ = File.write(Path.join(static_dir, "style.css"), "body { margin: 0; }")
       let result = Assets.copy(static_dir, output_dir)
       assert (match result do Ok(_) -> true | Err(_) -> false end)
-      let css = match File.read(Path.join(output_dir, "style.css")) do
+      let css = match Authority.must(File.read(Path.join(output_dir, "style.css"))) do
                 Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(css, "margin"))
       let _ = Dir.rm_rf(tmp)
@@ -356,9 +356,9 @@ mod TestSigil do
       let _ = File.write(Path.join(deep, "List.md"), "scroll source")
       let result = Assets.copy(static_dir, output_dir)
       assert (match result do Ok(_) -> true | Err(_) -> false end)
-      let top    = match File.read(Path.join(output_dir, "style.css")) do Ok(s) -> s | Err(_) -> "" end
-      let nested = match File.read(Path.join(Path.join(output_dir, "stdlib"), "Foo.html")) do Ok(s) -> s | Err(_) -> "" end
-      let deepf  = match File.read(Path.join(Path.join(Path.join(output_dir, "stdlib"), "scroll"), "List.md")) do Ok(s) -> s | Err(_) -> "" end
+      let top    = match Authority.must(File.read(Path.join(output_dir, "style.css"))) do Ok(s) -> s | Err(_) -> "" end
+      let nested = match Authority.must(File.read(Path.join(Path.join(output_dir, "stdlib"), "Foo.html"))) do Ok(s) -> s | Err(_) -> "" end
+      let deepf  = match Authority.must(File.read(Path.join(Path.join(Path.join(output_dir, "stdlib"), "scroll"), "List.md"))) do Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(top, "body{}"))
       assert (String.contains(nested, "Foo"))
       assert (String.contains(deepf, "scroll source"))
@@ -495,7 +495,7 @@ mod TestSigil do
       )
       let result = Build.run_with_layout(build_cfg, lf)
       assert (match result do Ok(_) -> true | Err(_) -> false end)
-      let html = match File.read(Path.join(output_dir, "hello.html")) do
+      let html = match Authority.must(File.read(Path.join(output_dir, "hello.html"))) do
                  Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(html, "data-custom=\"yes\""))
       assert (not (String.contains(html, "<!DOCTYPE html>")))
@@ -516,7 +516,7 @@ mod TestSigil do
         |> IOList.append(IOList.from_string("</html>"))
       )
       let _ = Build.run_with_layout(build_cfg, lf)
-      let html = match File.read(Path.join(Path.join(output_dir, "docs"), "intro.html")) do
+      let html = match Authority.must(File.read(Path.join(Path.join(output_dir, "docs"), "intro.html"))) do
                  Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(html, "data-slug=\"docs/intro\""))
       let _ = Dir.rm_rf(tmp)
@@ -535,7 +535,7 @@ mod TestSigil do
         IOList.from_string("<html><title>" ++ Page.meta_title(page) ++ " | " ++ site_name ++ "</title></html>")
       )
       let _ = Build.run_with_layout(build_cfg, lf)
-      let html = match File.read(Path.join(output_dir, "post.html")) do
+      let html = match Authority.must(File.read(Path.join(output_dir, "post.html"))) do
                  Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(html, "Sigil Tests"))
       assert (String.contains(html, "Post Title"))
@@ -551,7 +551,7 @@ mod TestSigil do
       let site = { content_dir: content_dir, output_dir: output_dir, static_dir: "/tmp/no_static", title: "", base_url: "" }
       let result = Build.run(site)
       assert (match result do Ok(_) -> true | Err(_) -> false end)
-      let html = match File.read(Path.join(output_dir, "page.html")) do
+      let html = match Authority.must(File.read(Path.join(output_dir, "page.html"))) do
                  Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(html, "<!DOCTYPE html>"))
       let _ = Dir.rm_rf(tmp)
@@ -570,7 +570,7 @@ mod TestSigil do
         IOList.from_string("<title>" ++ Page.meta_title(page) ++ "</title>")
       )
       let _ = Build.run_with_layout(build_cfg, lf)
-      let html = match File.read(Path.join(output_dir, "article.html")) do
+      let html = match Authority.must(File.read(Path.join(output_dir, "article.html"))) do
                  Ok(s) -> s | Err(_) -> "" end
       -- Should be H1 text, not the slug "article"
       assert (String.contains(html, "<title>My Great Article</title>"))
@@ -795,9 +795,9 @@ mod TestSigil do
       let site = { content_dir: content_dir, output_dir: output_dir,
                    static_dir: "/tmp/no_static", title: "", base_url: "" }
       let _ = Build.run(site)
-      let plain_html = match File.read(Path.join(output_dir, "plain.html")) do
+      let plain_html = match Authority.must(File.read(Path.join(output_dir, "plain.html"))) do
                        Ok(s) -> s | Err(_) -> "" end
-      let story_html = match File.read(Path.join(output_dir, "story.html")) do
+      let story_html = match Authority.must(File.read(Path.join(output_dir, "story.html"))) do
                        Ok(s) -> s | Err(_) -> "" end
       -- Both are full HTML documents.
       assert (String.contains(plain_html, "<!DOCTYPE html>"))
@@ -823,7 +823,7 @@ mod TestSigil do
       let site = { content_dir: content_dir, output_dir: output_dir,
                    static_dir: "/tmp/no_static", title: "", base_url: "" }
       let _ = Build.run(site)
-      let html = match File.read(Path.join(output_dir, "undated.html")) do
+      let html = match Authority.must(File.read(Path.join(output_dir, "undated.html"))) do
                  Ok(s) -> s | Err(_) -> "" end
       -- The post header and title are present, but there is no <time> element.
       assert (String.contains(html, "<h1 class=\"post-title\">Undated Post</h1>"))
@@ -841,7 +841,7 @@ mod TestSigil do
       let site = { content_dir: content_dir, output_dir: output_dir,
                    static_dir: "/tmp/no_static", title: "", base_url: "" }
       let _ = Build.run(site)
-      let html = match File.read(Path.join(output_dir, "weird.html")) do
+      let html = match Authority.must(File.read(Path.join(output_dir, "weird.html"))) do
                  Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(html, "<!DOCTYPE html>"))
       assert (not (String.contains(html, "post-header")))
@@ -861,7 +861,7 @@ mod TestSigil do
       let site = { content_dir: content_dir, output_dir: output_dir,
                    static_dir: "/tmp/no_static", title: "My Blog", base_url: "https://example.com" }
       let _ = Build.run(site)
-      let xml = match File.read(Path.join(output_dir, "sitemap.xml")) do
+      let xml = match Authority.must(File.read(Path.join(output_dir, "sitemap.xml"))) do
                 Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(xml, "<urlset"))
       assert (String.contains(xml, "posts/hello.html"))
@@ -879,7 +879,7 @@ mod TestSigil do
       let site = { content_dir: content_dir, output_dir: output_dir,
                    static_dir: "/tmp/no_static", title: "Blog Title", base_url: "https://example.com" }
       let _ = Build.run(site)
-      let xml = match File.read(Path.join(output_dir, "feed.xml")) do
+      let xml = match Authority.must(File.read(Path.join(output_dir, "feed.xml"))) do
                 Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(xml, "<rss"))
       assert (String.contains(xml, "Blog Title"))
@@ -898,7 +898,7 @@ mod TestSigil do
       let site = { content_dir: content_dir, output_dir: output_dir,
                    static_dir: "/tmp/no_static", title: "Blog Title", base_url: "https://example.com" }
       let _ = Build.run(site)
-      let xml = match File.read(Path.join(output_dir, "feed.xml")) do
+      let xml = match Authority.must(File.read(Path.join(output_dir, "feed.xml"))) do
                 Ok(s) -> s | Err(_) -> "" end
       -- channel-level description
       assert (String.contains(xml, "Recent posts from Blog Title"))
@@ -921,7 +921,7 @@ mod TestSigil do
       let site = { content_dir: content_dir, output_dir: output_dir,
                    static_dir: "/tmp/no_static", title: "", base_url: "" }
       let _ = Build.run(site)
-      let html = match File.read(Path.join(Path.join(output_dir, "tag"), "march.html")) do
+      let html = match Authority.must(File.read(Path.join(Path.join(output_dir, "tag"), "march.html"))) do
                  Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(html, "march"))
       assert (String.contains(html, "Tagged Post"))
@@ -941,9 +941,9 @@ mod TestSigil do
       let site = { content_dir: content_dir, output_dir: output_dir,
                    static_dir: "/tmp/no_static", title: "", base_url: "" }
       let _ = Build.run(site)
-      let secret_exists = match File.read(Path.join(Path.join(output_dir, "tag"), "secret.html")) do
+      let secret_exists = match Authority.must(File.read(Path.join(Path.join(output_dir, "tag"), "secret.html"))) do
                           Ok(_) -> true | Err(_) -> false end
-      let open_exists   = match File.read(Path.join(Path.join(output_dir, "tag"), "open.html")) do
+      let open_exists   = match Authority.must(File.read(Path.join(Path.join(output_dir, "tag"), "open.html"))) do
                           Ok(_) -> true | Err(_) -> false end
       assert (secret_exists == false)
       assert (open_exists == true)
@@ -956,13 +956,13 @@ mod TestSigil do
       let tmp = "/tmp/sigil_scaffold_" ++ to_string(System.monotonic_time())
       let result = Scaffold.create(tmp)
       assert (match result do Ok(_) -> true | Err(_) -> false end)
-      let post_exists = match File.read(Path.join(Path.join(Path.join(tmp, "content"), "posts"), "hello-world.md")) do
+      let post_exists = match Authority.must(File.read(Path.join(Path.join(Path.join(tmp, "content"), "posts"), "hello-world.md"))) do
                         Ok(_) -> true | Err(_) -> false end
-      let css_exists  = match File.read(Path.join(Path.join(tmp, "static"), "style.css")) do
+      let css_exists  = match Authority.must(File.read(Path.join(Path.join(tmp, "static"), "style.css"))) do
                         Ok(_) -> true | Err(_) -> false end
-      let toml_exists = match File.read(Path.join(tmp, "sigil.toml")) do
+      let toml_exists = match Authority.must(File.read(Path.join(tmp, "sigil.toml"))) do
                         Ok(_) -> true | Err(_) -> false end
-      let readme_exists = match File.read(Path.join(tmp, "README.md")) do
+      let readme_exists = match Authority.must(File.read(Path.join(tmp, "README.md"))) do
                           Ok(_) -> true | Err(_) -> false end
       assert post_exists
       assert css_exists
@@ -974,7 +974,7 @@ mod TestSigil do
     test "sample post contains valid front-matter" do
       let tmp = "/tmp/sigil_scaffold_fm_" ++ to_string(System.monotonic_time())
       let _ = Scaffold.create(tmp)
-      let post = match File.read(Path.join(Path.join(Path.join(tmp, "content"), "posts"), "hello-world.md")) do
+      let post = match Authority.must(File.read(Path.join(Path.join(Path.join(tmp, "content"), "posts"), "hello-world.md"))) do
                  Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(post, "---"))
       assert (String.contains(post, "title: Hello World"))
@@ -987,7 +987,7 @@ mod TestSigil do
     test "sigil.toml has site and build sections" do
       let tmp = "/tmp/sigil_scaffold_toml_" ++ to_string(System.monotonic_time())
       let _ = Scaffold.create(tmp)
-      let toml = match File.read(Path.join(tmp, "sigil.toml")) do
+      let toml = match Authority.must(File.read(Path.join(tmp, "sigil.toml"))) do
                  Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(toml, "[site]"))
       assert (String.contains(toml, "[build]"))
@@ -1012,7 +1012,7 @@ mod TestSigil do
                    title: "My Site", base_url: "" }
       let result = Build.run(site)
       assert (match result do Ok(_) -> true | Err(_) -> false end)
-      let html_exists = match File.read(Path.join(Path.join(Path.join(tmp, "out"), "posts"), "hello-world.html")) do
+      let html_exists = match Authority.must(File.read(Path.join(Path.join(Path.join(tmp, "out"), "posts"), "hello-world.html"))) do
                         Ok(_) -> true | Err(_) -> false end
       assert html_exists
       let _ = Dir.rm_rf(tmp)
@@ -1053,7 +1053,7 @@ mod TestSigil do
                    static_dir: "/tmp/no_static", title: "March",
                    base_url: "https://org.github.io/march" }
       let _ = Build.run(site)
-      let idx = match File.read(Path.join(output_dir, "index.html")) do
+      let idx = match Authority.must(File.read(Path.join(output_dir, "index.html"))) do
                 Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(idx, "href=\"/march/posts/hello.html\""))
       let _ = Dir.rm_rf(tmp)
@@ -1070,7 +1070,7 @@ mod TestSigil do
                    static_dir: "/tmp/no_static", title: "March",
                    base_url: "https://org.github.io/march" }
       let _ = Build.run(site)
-      let tagp = match File.read(Path.join(Path.join(output_dir, "tag"), "x.html")) do
+      let tagp = match Authority.must(File.read(Path.join(Path.join(output_dir, "tag"), "x.html"))) do
                  Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(tagp, "href=\"/march/posts/hello.html\""))
       let _ = Dir.rm_rf(tmp)
@@ -1087,8 +1087,8 @@ mod TestSigil do
       let _ = File.write(Path.join(posts_dir, "post.md"), "---\ntitle: P\ndate: 2026-01-01\n---\nbody")
       let cfg = { content_dir: content_dir, output_dir: output_dir, static_dir: "/tmp/no_static", title: "March", base_url: "https://example.com/march/" }
       let _ = Build.run(cfg)
-      let sm = match File.read(Path.join(output_dir, "sitemap.xml")) do Ok(s) -> s | Err(_) -> "" end
-      let fd = match File.read(Path.join(output_dir, "feed.xml")) do Ok(s) -> s | Err(_) -> "" end
+      let sm = match Authority.must(File.read(Path.join(output_dir, "sitemap.xml"))) do Ok(s) -> s | Err(_) -> "" end
+      let fd = match Authority.must(File.read(Path.join(output_dir, "feed.xml"))) do Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(sm, "https://example.com/march/posts/post.html"))
       assert (not(String.contains(sm, "march//posts")))
       assert (not(String.contains(fd, "march//posts")))
@@ -1108,10 +1108,10 @@ mod TestSigil do
         IOList.from_string("<main>") |> IOList.append(content) |> IOList.append(IOList.from_string("</main>")))
       let _ = Build.run_pages_with_layout(cfg, lf)
       -- index.html is the rendered landing page, not an auto archive
-      let idx = match File.read(Path.join(output_dir, "index.html")) do Ok(s) -> s | Err(_) -> "" end
+      let idx = match Authority.must(File.read(Path.join(output_dir, "index.html"))) do Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(idx, "HomeMarker"))
       -- no blog feed generated in docs mode
-      let feed_exists = match File.read(Path.join(output_dir, "feed.xml")) do Ok(_) -> true | Err(_) -> false end
+      let feed_exists = match Authority.must(File.read(Path.join(output_dir, "feed.xml"))) do Ok(_) -> true | Err(_) -> false end
       assert (not(feed_exists))
       let _ = Dir.rm_rf(tmp)
     end
@@ -1125,7 +1125,7 @@ mod TestSigil do
       let cfg = { content_dir: content_dir, output_dir: output_dir, static_dir: "/tmp/no_static", title: "March", base_url: "" }
       let lf = Build.LayoutFn(fn page -> fn content -> content)
       let _ = Build.run_with_layout(cfg, lf)
-      let feed_exists = match File.read(Path.join(output_dir, "feed.xml")) do Ok(_) -> true | Err(_) -> false end
+      let feed_exists = match Authority.must(File.read(Path.join(output_dir, "feed.xml"))) do Ok(_) -> true | Err(_) -> false end
       assert feed_exists
       let _ = Dir.rm_rf(tmp)
     end
@@ -1190,7 +1190,7 @@ mod TestSigil do
       let site = { content_dir: content_dir, output_dir: output_dir,
                    static_dir: "/tmp/no_static", title: "M", base_url: "" }
       let _ = Build.run(site)
-      let html = match File.read(Path.join(Path.join(output_dir, "docs"), "intro.html")) do
+      let html = match Authority.must(File.read(Path.join(Path.join(output_dir, "docs"), "intro.html"))) do
                  Ok(s) -> s | Err(_) -> "" end
       assert (String.contains(html, "Intro"))
       let _ = Dir.rm_rf(tmp)

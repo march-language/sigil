@@ -15,16 +15,16 @@ mod Assets do
   -- mirrored paths); each entry `src` is consumed once per iteration, mirroring
   -- the worklist discipline in Build.collect_md_walk.
   fn copy(static_dir : String, output_dir : String) : Result(Unit, String) do
-    if not(Dir.exists(static_dir)) do
+    if not(Authority.must(Dir.exists(static_dir))) do
       Ok(())
     else
-      match Dir.mkdir_p(output_dir) do
+      match Authority.must(Dir.mkdir_p(output_dir)) do
       Err(e) -> Err("cannot create output dir: " ++ fmt_err(e))
       Ok(_) ->
         -- A dedicated owned copy of static_dir for the listing; the originals
         -- are threaded as the (borrowed) mirror roots.
         let list_dir = "" ++ static_dir
-        match Dir.list_full(list_dir) do
+        match Authority.must(Dir.list_full(list_dir)) do
         Err(e) -> Err("cannot list static dir: " ++ fmt_err(e))
         Ok(paths) -> copy_all(static_dir, output_dir, paths)
         end
@@ -38,8 +38,8 @@ mod Assets do
     match paths do
     Nil -> Ok(())
     Cons(src, rest) ->
-      if Dir.exists(src) do
-        match Dir.list_full(src) do
+      if Authority.must(Dir.exists(src)) do
+        match Authority.must(Dir.list_full(src)) do
         Err(e) -> Err("cannot list dir " ++ src ++ ": " ++ fmt_err(e))
         Ok(sub) -> copy_all(root, dest_root, List.append(sub, rest))
         end
@@ -57,13 +57,13 @@ mod Assets do
     let rel = PathUtil.rel_under(root, src)
     let dst = Path.join(dest_root, rel)
     let dst_parent = PathUtil.parent_dir(dst)
-    match Dir.mkdir_p(dst_parent) do
+    match Authority.must(Dir.mkdir_p(dst_parent)) do
     Err(e) -> Err("cannot create " ++ dst_parent ++ ": " ++ fmt_err(e))
     Ok(_) ->
-      match File.read(src) do
+      match Authority.must(File.read(src)) do
       Err(e) -> Err("cannot read " ++ src ++ ": " ++ fmt_err(e))
       Ok(content) ->
-        match File.write(dst, content) do
+        match Authority.must(File.write(dst, content)) do
         Err(e) -> Err("cannot write " ++ dst ++ ": " ++ fmt_err(e))
         Ok(_)  -> Ok(())
         end
