@@ -1,5 +1,6 @@
 mod TestMd do
   needs IO.Clock
+  needs IO.NetListen
   needs IO.Console
   needs IO.FileRead
   needs IO.FileWrite
